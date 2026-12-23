@@ -14,6 +14,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_library(logsift_core STATIC
     src/log_entry.cpp
     src/filter.cpp
+    src/masker.cpp
 )
 target_include_directories(logsift_core PUBLIC include)
 
@@ -46,7 +47,9 @@ if(BUILD_TESTING)
     add_executable(logsift_tests
         tests/log_entry_test.cpp
         tests/filter_test.cpp
+        tests/masker_test.cpp
     )
+    
     target_link_libraries(logsift_tests PRIVATE logsift_core GTest::gtest_main)
 
     if(MSVC)

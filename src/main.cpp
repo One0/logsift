@@ -1,5 +1,6 @@
 #include "logsift/filter.hpp"
 #include "logsift/log_entry.hpp"
+#include "logsift/masker.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -16,15 +17,17 @@ void print_usage(std::ostream& out) {
         << "  --level <LEVEL>     Minimum log level (TRACE, DEBUG, INFO, WARN, ERROR, FATAL)\n"
         << "  --contains <TEXT>   Show only lines containing TEXT\n"
         << "  -i, --ignore-case   Case-insensitive matching for --contains\n"
+        << "  --mask-secrets      Redact Bearer tokens, secret values, and email addresses\n"
         << "  -h, --help          Show this help message\n"
         << "\n"
         << "If no file is provided, logsift reads from stdin.\n";
 }
 
-/// Przetwarza dowolny strumień wejściowy (plik lub stdin) linia po linii
-/// i wypisuje te, które spełniają kryteria filtra.
+/// Przetwarza dowolny strumień wejściowy (plik lub stdin) linia po linii.
+/// Wypisuje tylko linie spełniające kryteria filtra, a gdy 'mask' == true,
+/// ukrywa w nich wrażliwe dane (tokeny, hasła, klucze API i adresy e-mail).
 void process_stream(std::istream& input, std::ostream& output,
-                    const logsift::FilterOptions& options) {
+                    const logsift::FilterOptions& options, bool mask) {
     std::string line;
     while (std::getline(input, line)) {
         // Na plikach z Windows końcówka linii może mieć '\r' — usuwamy ją dla spójności.
@@ -34,7 +37,11 @@ void process_stream(std::istream& input, std::ostream& output,
 
         const logsift::LogEntry entry = logsift::parse_log_line(line);
         if (logsift::matches_filter(entry, options)) {
-            output << entry.raw << '\n';
+            if (mask) {
+                output << logsift::mask_secrets(entry.raw) << '\n';
+            } else {
+                output << entry.raw << '\n';
+            }
         }
     }
 }
@@ -43,6 +50,7 @@ void process_stream(std::istream& input, std::ostream& output,
 
 int main(int argc, char* argv[]) {
     logsift::FilterOptions options;
+    bool mask = false;
     std::string file_path;
 
     // Prosta pętla parsująca argumenty wiersza poleceń.
@@ -56,6 +64,10 @@ int main(int argc, char* argv[]) {
         }
         if (arg == "-i" || arg == "--ignore-case") {
             options.ignore_case = true;
+            continue;
+        }
+        if (arg == "--mask-secrets") {
+            mask = true;
             continue;
         }
         if (arg == "--level") {
@@ -93,7 +105,7 @@ int main(int argc, char* argv[]) {
 
     // Tryb 1: czytanie ze standardowego wejścia (np. z potoku `|`).
     if (file_path.empty()) {
-        process_stream(std::cin, std::cout, options);
+        process_stream(std::cin, std::cout, options, mask);
         return 0;
     }
 
@@ -104,6 +116,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    process_stream(file, std::cout, options);
+    process_stream(file, std::cout, options, mask);
     return 0;
 }
