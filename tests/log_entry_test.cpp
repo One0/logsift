@@ -58,3 +58,32 @@ TEST(LogEntryTest, LevelAliasesAndToString) {
     EXPECT_FALSE(parse_level("SOMETHING").has_value());
     EXPECT_EQ(to_string(LogLevel::Warn), "WARN");
 }
+
+TEST(LogEntryTest, ParsesStandardJsonLogLine) {
+    const std::string_view line =
+        R"({"timestamp":"2026-12-23T01:38:00Z","level":"ERROR","message":"Database timeout"})";
+    const LogEntry entry = parse_log_line(line);
+
+    EXPECT_EQ(entry.timestamp, "2026-12-23T01:38:00Z");
+    EXPECT_EQ(entry.level, LogLevel::Error);
+    EXPECT_EQ(entry.message, "Database timeout");
+    EXPECT_EQ(entry.raw, line);
+}
+
+TEST(LogEntryTest, ParsesJsonLogLineWithAliasKeysAndNestedMeta) {
+    const std::string_view line =
+        R"({"ts": "2026-12-23T01:39:00Z", "meta": {"id": 42}, "lvl": "warning", "msg": "Slow query"})";
+    const LogEntry entry = parse_log_line(line);
+
+    EXPECT_EQ(entry.timestamp, "2026-12-23T01:39:00Z");
+    EXPECT_EQ(entry.level, LogLevel::Warn);
+    EXPECT_EQ(entry.message, "Slow query");
+}
+
+TEST(LogEntryTest, FallsBackGracefullyOnMalformedJson) {
+    const std::string_view line = R"({"broken": "missing end quote)";
+    const LogEntry entry = parse_log_line(line);
+
+    EXPECT_EQ(entry.level, LogLevel::Unknown);
+    EXPECT_EQ(entry.message, line);
+}
