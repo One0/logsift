@@ -2,18 +2,20 @@
 
 **Fast, zero-copy log analyzer and secret masker CLI written in modern C++20.**
 
-`logsift` parses, filters, and redacts sensitive data from large log files or live `stdin` streams without relying on heavy regex engines or runtime dependencies.
+`logsift` parses, filters, summarizes, and redacts sensitive data from large log files or live `stdin` streams without relying on heavy regex engines or runtime dependencies.
 
 ## Features
 
-- **Zero-copy log parsing** (`std::string_view`) supporting timestamps, bracketed/unbracketed levels, and aliases (`WARNING`, `ERR`, `CRITICAL`)
+- **Zero-copy log parsing** (`std::string_view`) supporting plain text and **JSON Lines** (`timestamp`/`time`/`ts`, `level`/`lvl`/`severity`, `message`/`msg`/`error`)
 - **Level and text filtering** (`--level`, `--contains`, `-i / --ignore-case`)
 - **Linear-time secret redaction** (`--mask-secrets`) for:
   - `Bearer <token>` authorization headers
   - Key-value secrets (`password`, `passwd`, `api_key`, `apikey`, `secret`, `token`) with `=` or `:`, including quoted JSON values
   - Email addresses (`[REDACTED_EMAIL]`)
+- **Summary statistics** (`--stats`) with level breakdown and top recurring errors (`ERROR` / `FATAL`)
+- **Memory-mapped I/O (`mmap`) + multithreading** (`--threads <N>`) for fast processing of large files in original line order
 - **Stream-friendly CLI** — reads from a file path or `stdin`
-- **Strict quality gates** — `-Wall -Wextra -Wpedantic -Werror`, GoogleTest unit tests, and GitHub Actions CI with ASan + UBSan
+- **Strict quality gates** — `-Wall -Wextra -Wpedantic -Werror`, 28 GoogleTest unit tests, and GitHub Actions CI with ASan + UBSan
 
 ## Requirements
 
@@ -27,6 +29,7 @@
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
+
 ```
 
 ## Usage
@@ -39,9 +42,12 @@ Options:
   --contains <TEXT>   Show only lines containing TEXT
   -i, --ignore-case   Case-insensitive matching for --contains
   --mask-secrets      Redact Bearer tokens, secret values, and email addresses
+  --stats             Print summary statistics instead of raw log lines
+  --threads <N>       Number of worker threads for file input (0 = auto)
   -h, --help          Show this help message
 
 If no file is provided, logsift reads from stdin.
+
 ```
 
 ### Examples
@@ -50,12 +56,21 @@ Filter warnings and above from a file:
 
 ```bash
 ./build/logsift --level WARN app.log
+
 ```
 
 Filter from `stdin` (case-insensitive) and redact secrets:
 
 ```bash
 cat app.log | ./build/logsift --level ERROR --contains auth -i --mask-secrets
+
+```
+
+Generate a summary report with redacted secrets:
+
+```bash
+./build/logsift --stats --mask-secrets app.log
+
 ```
 
 ## Benchmark
@@ -64,7 +79,15 @@ Run the included benchmark script (generates 500,000 log lines by default):
 
 ```bash
 ./scripts/benchmark.sh
+
 ```
+
+### Sample Results (Apple Silicon, Release build, 500,000 lines / 34 MB)
+
+| Mode | Single-threaded (`std::getline`) | `mmap` + multithreaded | Speedup |
+| --- | --- | --- | --- |
+| `--level ERROR` | `0.069 s` (~493 MB/s) | **`0.012 s`** (~2.8 GB/s) | **~5.8x** |
+| `--level ERROR --mask-secrets` | `0.130 s` (~262 MB/s) | **`0.021 s`** (~1.6 GB/s) | **~6.2x** |
 
 ## Project Structure
 
@@ -75,6 +98,7 @@ Run the included benchmark script (generates 500,000 log lines by default):
 ├── scripts/benchmark.sh       # Local performance benchmark script
 ├── src/                       # Core library and CLI entry point
 └── tests/                     # GoogleTest unit test suite
+
 ```
 
 ## Roadmap
@@ -83,13 +107,6 @@ Run the included benchmark script (generates 500,000 log lines by default):
 * [x] CLI argument parsing and level/text filtering
 * [x] Linear-time secret and email masking (`--mask-secrets`)
 * [x] GitHub Actions CI (Linux/macOS + ASan/UBSan)
-* [ ] Memory-mapped file I/O (`mmap`) and multithreaded chunk processing
-* [ ] JSON Lines structured log parser
-* [ ] Summary statistics mode (top errors, level counts)
-
-### Sample Results (Apple Silicon, Release build, 500,000 lines / 34 MB)
-
-| Mode | Wall time | Approx. throughput |
-|---|---|---|
-| `--level ERROR` | `0.069 s` | ~493 MB/s |
-| `--level ERROR --mask-secrets` | `0.130 s` | ~262 MB/s |
+* [x] Summary statistics mode (`--stats`)
+* [x] JSON Lines structured log parser
+* [x] Memory-mapped file I/O (`mmap`) and multithreaded chunk processing (`--threads`)

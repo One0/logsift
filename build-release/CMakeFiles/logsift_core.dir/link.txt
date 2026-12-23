@@ -1,2 +1,0 @@
-/usr/bin/ar qc liblogsift_core.a CMakeFiles/logsift_core.dir/src/log_entry.cpp.o CMakeFiles/logsift_core.dir/src/filter.cpp.o CMakeFiles/logsift_core.dir/src/masker.cpp.o CMakeFiles/logsift_core.dir/src/stats.cpp.o CMakeFiles/logsift_core.dir/src/mapped_file.cpp.o CMakeFiles/logsift_core.dir/src/processor.cpp.o
-/usr/bin/ranlib liblogsift_core.a
