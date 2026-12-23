@@ -50,6 +50,16 @@ void LogStats::record(LogLevel level, std::string_view normalized_message) {
     }
 }
 
+void LogStats::merge(const LogStats& other) {
+    total_lines_ += other.total_lines_;
+    for (std::size_t i = 0; i < kLevelCount; ++i) {
+        level_counts_[i] += other.level_counts_[i];
+    }
+    for (const auto& [msg, count] : other.error_counts_) {
+        error_counts_[msg] += count;
+    }
+}
+
 std::size_t LogStats::count_for(LogLevel level) const noexcept {
     return level_counts_[level_index(level)];
 }

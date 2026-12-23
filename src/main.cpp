@@ -1,9 +1,11 @@
 #include "logsift/filter.hpp"
 #include "logsift/log_entry.hpp"
+#include "logsift/mapped_file.hpp"
 #include "logsift/masker.hpp"
+#include "logsift/processor.hpp"
 #include "logsift/stats.hpp"
 
-#include <fstream>
+#include <charconv>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -20,32 +22,44 @@ void print_usage(std::ostream& out) {
         << "  -i, --ignore-case   Case-insensitive matching for --contains\n"
         << "  --mask-secrets      Redact Bearer tokens, secret values, and email addresses\n"
         << "  --stats             Print summary statistics instead of raw log lines\n"
+        << "  --threads <N>       Number of worker threads for file input (0 = auto)\n"
         << "  -h, --help          Show this help message\n"
         << "\n"
         << "If no file is provided, logsift reads from stdin.\n";
 }
 
-/// Przetwarza strumień wejściowy (plik lub stdin) linia po linii.
-/// W trybie normalnym wypisuje dopasowane linie; w trybie '--stats' zlicza statystyki
-/// i na końcu wypisuje zwięzłe podsumowanie.
+/// Bezpiecznie parsuje dodatnią liczbę całkowitą (np. dla flagi --threads).
+[[nodiscard]] bool parse_thread_count(std::string_view text, std::size_t& out_value) noexcept {
+    if (text.empty()) {
+        return false;
+    }
+    std::size_t parsed = 0;
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), parsed);
+    if (ec != std::errc{} || ptr != text.data() + text.size()) {
+        return false;
+    }
+    out_value = parsed;
+    return true;
+}
+
+/// Strumieniowe przetwarzanie dla stdin (gdy nie znamy rozmiaru danych z góry).
 void process_stream(std::istream& input, std::ostream& output,
-                    const logsift::FilterOptions& options, bool mask, bool stats_mode) {
+                    const logsift::ProcessOptions& options) {
     logsift::LogStats stats;
     std::string line;
 
     while (std::getline(input, line)) {
-        // Na plikach z Windows końcówka linii może mieć '\r' — usuwamy ją dla spójności.
         if (!line.empty() && line.back() == '\r') {
             line.pop_back();
         }
 
         const logsift::LogEntry entry = logsift::parse_log_line(line);
-        if (!logsift::matches_filter(entry, options)) {
+        if (!logsift::matches_filter(entry, options.filter)) {
             continue;
         }
 
-        if (stats_mode) {
-            if (mask) {
+        if (options.stats_mode) {
+            if (options.mask_secrets) {
                 stats.record(entry.level, logsift::mask_secrets(entry.message));
             } else {
                 stats.record(entry.level, entry.message);
@@ -53,14 +67,14 @@ void process_stream(std::istream& input, std::ostream& output,
             continue;
         }
 
-        if (mask) {
+        if (options.mask_secrets) {
             output << logsift::mask_secrets(entry.raw) << '\n';
         } else {
             output << entry.raw << '\n';
         }
     }
 
-    if (stats_mode) {
+    if (options.stats_mode) {
         stats.print(output);
     }
 }
@@ -68,13 +82,13 @@ void process_stream(std::istream& input, std::ostream& output,
 } // namespace
 
 int main(int argc, char* argv[]) {
-    logsift::FilterOptions options;
-    bool mask = false;
-    bool stats_mode = false;
+    // Wyłączamy synchronizację iostream ze stdio, co przyspiesza wypisywanie dużych wyników.
+    std::ios_base::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+
+    logsift::ProcessOptions options;
     std::string file_path;
 
-    // Prosta pętla parsująca argumenty wiersza poleceń.
-    // Zaczynamy od i = 1, bo argv[0] to nazwa uruchomionego programu.
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
 
@@ -83,15 +97,27 @@ int main(int argc, char* argv[]) {
             return 0;
         }
         if (arg == "-i" || arg == "--ignore-case") {
-            options.ignore_case = true;
+            options.filter.ignore_case = true;
             continue;
         }
         if (arg == "--mask-secrets") {
-            mask = true;
+            options.mask_secrets = true;
             continue;
         }
         if (arg == "--stats") {
-            stats_mode = true;
+            options.stats_mode = true;
+            continue;
+        }
+        if (arg == "--threads") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: --threads requires a value\n";
+                return 1;
+            }
+            const std::string_view value = argv[++i];
+            if (!parse_thread_count(value, options.threads)) {
+                std::cerr << "Error: invalid thread count '" << value << "'\n";
+                return 1;
+            }
             continue;
         }
         if (arg == "--level") {
@@ -105,7 +131,7 @@ int main(int argc, char* argv[]) {
                 std::cerr << "Error: unknown log level '" << level_arg << "'\n";
                 return 1;
             }
-            options.min_level = *parsed_level;
+            options.filter.min_level = *parsed_level;
             continue;
         }
         if (arg == "--contains") {
@@ -113,7 +139,7 @@ int main(int argc, char* argv[]) {
                 std::cerr << "Error: --contains requires a value\n";
                 return 1;
             }
-            options.contains = argv[++i];
+            options.filter.contains = argv[++i];
             continue;
         }
         if (arg.starts_with("-")) {
@@ -129,17 +155,18 @@ int main(int argc, char* argv[]) {
 
     // Tryb 1: czytanie ze standardowego wejścia (np. z potoku `|`).
     if (file_path.empty()) {
-        process_stream(std::cin, std::cout, options, mask, stats_mode);
+        process_stream(std::cin, std::cout, options);
         return 0;
     }
 
-    // Tryb 2: czytanie z pliku wskazanego przez użytkownika.
-    std::ifstream file(file_path);
-    if (!file.is_open()) {
-        std::cerr << "Error: could not open file '" << file_path << "'\n";
+    // Tryb 2: mapowanie pliku w pamięci (mmap) + wielowątkowe przetwarzanie.
+    logsift::MappedFile mapped;
+    if (!mapped.open(file_path)) {
+        std::cerr << "Error: could not open file '" << file_path << "': " << mapped.error_message()
+                  << '\n';
         return 1;
     }
 
-    process_stream(file, std::cout, options, mask, stats_mode);
+    logsift::process_buffer(mapped.data(), std::cout, options);
     return 0;
 }

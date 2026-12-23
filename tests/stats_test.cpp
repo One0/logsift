@@ -61,3 +61,25 @@ TEST(StatsTest, FormatsReadableSummaryOutput) {
     EXPECT_NE(output.find("ERROR: 2"), std::string::npos);
     EXPECT_NE(output.find("[2x] connection lost"), std::string::npos);
 }
+
+TEST(StatsTest, MergesStatsFromMultipleWorkers) {
+    LogStats a;
+    a.record(LogLevel::Info, "started");
+    a.record(LogLevel::Error, "timeout");
+
+    LogStats b;
+    b.record(LogLevel::Error, "timeout");
+    b.record(LogLevel::Warn, "high load");
+
+    a.merge(b);
+
+    EXPECT_EQ(a.total_lines(), 4U);
+    EXPECT_EQ(a.count_for(LogLevel::Info), 1U);
+    EXPECT_EQ(a.count_for(LogLevel::Warn), 1U);
+    EXPECT_EQ(a.count_for(LogLevel::Error), 2U);
+
+    const auto top = a.top_errors(1);
+    ASSERT_EQ(top.size(), 1U);
+    EXPECT_EQ(top[0].first, "timeout");
+    EXPECT_EQ(top[0].second, 2U);
+}

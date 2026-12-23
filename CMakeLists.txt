@@ -11,13 +11,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+find_package(Threads REQUIRED)
+
 add_library(logsift_core STATIC
     src/log_entry.cpp
     src/filter.cpp
     src/masker.cpp
     src/stats.cpp
+    src/mapped_file.cpp
+    src/processor.cpp
 )
 target_include_directories(logsift_core PUBLIC include)
+target_link_libraries(logsift_core PUBLIC Threads::Threads)
 
 if(MSVC)
     target_compile_options(logsift_core PRIVATE /W4 /WX)
@@ -50,6 +55,7 @@ if(BUILD_TESTING)
         tests/filter_test.cpp
         tests/masker_test.cpp
         tests/stats_test.cpp
+        tests/processor_test.cpp
     )
     target_link_libraries(logsift_tests PRIVATE logsift_core GTest::gtest_main)
 

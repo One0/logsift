@@ -22,6 +22,9 @@ public:
     /// Parametr 'normalized_message' to treść komunikatu (np. po opcjonalnym maskowaniu).
     void record(LogLevel level, std::string_view normalized_message);
 
+    /// Scala statystyki z innego obiektu LogStats (używane po zakończeniu pracy wątków).
+    void merge(const LogStats& other);
+
     /// Łączna liczba wszystkich zarejestrowanych wpisów.
     [[nodiscard]] std::size_t total_lines() const noexcept { return total_lines_; }
 

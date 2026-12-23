@@ -1,0 +1,176 @@
+{
+  "tests": 28,
+  "name": "AllTests",
+  "testsuites": [
+    {
+      "name": "LogEntryTest",
+      "tests": 9,
+      "testsuite": [
+        {
+          "name": "ParsesTimestampBracketedLevelAndMessage",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 11
+        },
+        {
+          "name": "ParsesTimestampUnbracketedLevelCaseInsensitive",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 21
+        },
+        {
+          "name": "ParsesLevelWithoutTimestamp",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 29
+        },
+        {
+          "name": "HandlesUnstructuredLineAsUnknown",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 37
+        },
+        {
+          "name": "HandlesEmptyAndWhitespaceLines",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 45
+        },
+        {
+          "name": "LevelAliasesAndToString",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 55
+        },
+        {
+          "name": "ParsesStandardJsonLogLine",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 62
+        },
+        {
+          "name": "ParsesJsonLogLineWithAliasKeysAndNestedMeta",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 73
+        },
+        {
+          "name": "FallsBackGracefullyOnMalformedJson",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/log_entry_test.cpp",
+          "line": 83
+        }
+      ]
+    },
+    {
+      "name": "FilterTest",
+      "tests": 5,
+      "testsuite": [
+        {
+          "name": "EmptyOptionsPassEverything",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/filter_test.cpp",
+          "line": 12
+        },
+        {
+          "name": "FiltersByMinimumLogLevel",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/filter_test.cpp",
+          "line": 18
+        },
+        {
+          "name": "FiltersBySubstringCaseSensitive",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/filter_test.cpp",
+          "line": 30
+        },
+        {
+          "name": "FiltersBySubstringIgnoreCase",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/filter_test.cpp",
+          "line": 38
+        },
+        {
+          "name": "CombinesLevelAndSubstringFilters",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/filter_test.cpp",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "name": "MaskerTest",
+      "tests": 6,
+      "testsuite": [
+        {
+          "name": "LeavesNormalLogLineUntouched",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 7
+        },
+        {
+          "name": "MasksBearerToken",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 12
+        },
+        {
+          "name": "MasksKeyValueSecretsInQueryAndText",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 17
+        },
+        {
+          "name": "MasksQuotedJsonSecret",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 24
+        },
+        {
+          "name": "MasksEmailAddresses",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 29
+        },
+        {
+          "name": "DoesNotMaskPartialWords",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/masker_test.cpp",
+          "line": 34
+        }
+      ]
+    },
+    {
+      "name": "StatsTest",
+      "tests": 5,
+      "testsuite": [
+        {
+          "name": "StartsEmpty",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/stats_test.cpp",
+          "line": 9
+        },
+        {
+          "name": "CountsLinesByLevel",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/stats_test.cpp",
+          "line": 16
+        },
+        {
+          "name": "ReturnsTopErrorsSortedByCountThenAlphabetically",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/stats_test.cpp",
+          "line": 33
+        },
+        {
+          "name": "FormatsReadableSummaryOutput",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/stats_test.cpp",
+          "line": 50
+        },
+        {
+          "name": "MergesStatsFromMultipleWorkers",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/stats_test.cpp",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "name": "ProcessorTest",
+      "tests": 3,
+      "testsuite": [
+        {
+          "name": "PreservesOrderAndFiltersLines",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/processor_test.cpp",
+          "line": 11
+        },
+        {
+          "name": "HandlesEmptyInputInStatsMode",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/processor_test.cpp",
+          "line": 29
+        },
+        {
+          "name": "LargeBufferProducesIdenticalStatsSingleAndMultiThreaded",
+          "file": "\/Users\/przemek\/Developer\/logsift\/tests\/processor_test.cpp",
+          "line": 39
+        }
+      ]
+    }
+  ]
+}

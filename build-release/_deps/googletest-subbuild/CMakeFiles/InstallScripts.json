@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/Users/przemek/Developer/logsift/build-release/_deps/googletest-subbuild/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
