@@ -1,5 +1,9 @@
 # logsift
 
+[![CI](https://github.com/One0/logsift/actions/workflows/ci.yml/badge.svg)](https://github.com/One0/logsift/actions/workflows/ci.yml)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
+[![License](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
+
 **Fast, zero-copy log analyzer and secret masker CLI written in modern C++20.**
 
 `logsift` parses, filters, summarizes, and redacts sensitive data from large log files or live `stdin` streams without relying on heavy regex engines or runtime dependencies.
