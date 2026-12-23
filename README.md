@@ -86,3 +86,10 @@ Run the included benchmark script (generates 500,000 log lines by default):
 * [ ] Memory-mapped file I/O (`mmap`) and multithreaded chunk processing
 * [ ] JSON Lines structured log parser
 * [ ] Summary statistics mode (top errors, level counts)
+
+### Sample Results (Apple Silicon, Release build, 500,000 lines / 34 MB)
+
+| Mode | Wall time | Approx. throughput |
+|---|---|---|
+| `--level ERROR` | `0.069 s` | ~493 MB/s |
+| `--level ERROR --mask-secrets` | `0.130 s` | ~262 MB/s |
