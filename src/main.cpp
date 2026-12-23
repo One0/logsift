@@ -1,6 +1,7 @@
 #include "logsift/filter.hpp"
 #include "logsift/log_entry.hpp"
 #include "logsift/masker.hpp"
+#include "logsift/stats.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -18,17 +19,20 @@ void print_usage(std::ostream& out) {
         << "  --contains <TEXT>   Show only lines containing TEXT\n"
         << "  -i, --ignore-case   Case-insensitive matching for --contains\n"
         << "  --mask-secrets      Redact Bearer tokens, secret values, and email addresses\n"
+        << "  --stats             Print summary statistics instead of raw log lines\n"
         << "  -h, --help          Show this help message\n"
         << "\n"
         << "If no file is provided, logsift reads from stdin.\n";
 }
 
-/// Przetwarza dowolny strumień wejściowy (plik lub stdin) linia po linii.
-/// Wypisuje tylko linie spełniające kryteria filtra, a gdy 'mask' == true,
-/// ukrywa w nich wrażliwe dane (tokeny, hasła, klucze API i adresy e-mail).
+/// Przetwarza strumień wejściowy (plik lub stdin) linia po linii.
+/// W trybie normalnym wypisuje dopasowane linie; w trybie '--stats' zlicza statystyki
+/// i na końcu wypisuje zwięzłe podsumowanie.
 void process_stream(std::istream& input, std::ostream& output,
-                    const logsift::FilterOptions& options, bool mask) {
+                    const logsift::FilterOptions& options, bool mask, bool stats_mode) {
+    logsift::LogStats stats;
     std::string line;
+
     while (std::getline(input, line)) {
         // Na plikach z Windows końcówka linii może mieć '\r' — usuwamy ją dla spójności.
         if (!line.empty() && line.back() == '\r') {
@@ -36,13 +40,28 @@ void process_stream(std::istream& input, std::ostream& output,
         }
 
         const logsift::LogEntry entry = logsift::parse_log_line(line);
-        if (logsift::matches_filter(entry, options)) {
-            if (mask) {
-                output << logsift::mask_secrets(entry.raw) << '\n';
-            } else {
-                output << entry.raw << '\n';
-            }
+        if (!logsift::matches_filter(entry, options)) {
+            continue;
         }
+
+        if (stats_mode) {
+            if (mask) {
+                stats.record(entry.level, logsift::mask_secrets(entry.message));
+            } else {
+                stats.record(entry.level, entry.message);
+            }
+            continue;
+        }
+
+        if (mask) {
+            output << logsift::mask_secrets(entry.raw) << '\n';
+        } else {
+            output << entry.raw << '\n';
+        }
+    }
+
+    if (stats_mode) {
+        stats.print(output);
     }
 }
 
@@ -51,6 +70,7 @@ void process_stream(std::istream& input, std::ostream& output,
 int main(int argc, char* argv[]) {
     logsift::FilterOptions options;
     bool mask = false;
+    bool stats_mode = false;
     std::string file_path;
 
     // Prosta pętla parsująca argumenty wiersza poleceń.
@@ -68,6 +88,10 @@ int main(int argc, char* argv[]) {
         }
         if (arg == "--mask-secrets") {
             mask = true;
+            continue;
+        }
+        if (arg == "--stats") {
+            stats_mode = true;
             continue;
         }
         if (arg == "--level") {
@@ -105,7 +129,7 @@ int main(int argc, char* argv[]) {
 
     // Tryb 1: czytanie ze standardowego wejścia (np. z potoku `|`).
     if (file_path.empty()) {
-        process_stream(std::cin, std::cout, options, mask);
+        process_stream(std::cin, std::cout, options, mask, stats_mode);
         return 0;
     }
 
@@ -116,6 +140,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    process_stream(file, std::cout, options, mask);
+    process_stream(file, std::cout, options, mask, stats_mode);
     return 0;
 }

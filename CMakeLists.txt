@@ -15,6 +15,7 @@ add_library(logsift_core STATIC
     src/log_entry.cpp
     src/filter.cpp
     src/masker.cpp
+    src/stats.cpp
 )
 target_include_directories(logsift_core PUBLIC include)
 
@@ -48,8 +49,8 @@ if(BUILD_TESTING)
         tests/log_entry_test.cpp
         tests/filter_test.cpp
         tests/masker_test.cpp
+        tests/stats_test.cpp
     )
-    
     target_link_libraries(logsift_tests PRIVATE logsift_core GTest::gtest_main)
 
     if(MSVC)
